@@ -906,7 +906,7 @@ function pageCtx(req: http.IncomingMessage, res?: http.ServerResponse) {
   const cartCount = (sess && Array.isArray(sess.cart)) ? sess.cart.reduce((a: number, i: any) => a + (parseInt(i.qty, 10) || 1), 0) : 0;
   const ua = (req.headers['user-agent'] || '').toLowerCase();
   const isBot = /bot|googlebot|crawler|spider|robot|crawling|lighthouse|pagespeed|pingdom|gtmetrix|headless/i.test(ua);
-  return { lang, theme, path: reqPath, t: makeT(lang), num: (n: number) => n.toLocaleString(lang === 'en' ? 'en-US' : 'tr-TR'), cartCount, isBot };
+  return { lang, theme, path: reqPath, hasLangParam: qLang !== null, t: makeT(lang), num: (n: number) => n.toLocaleString(lang === 'en' ? 'en-US' : 'tr-TR'), cartCount, isBot };
 }
 
 const ERR: Record<string, Record<string, string>> = {
@@ -1323,7 +1323,7 @@ const CAT_EN: Record<string, string> = {
 function catNameEN(slug: string, name: string) { return CAT_EN[slug] || name; }
 
 const APP_BUILD_TIME = Date.now();
-const APP_VERSION = '2.2.3';
+const APP_VERSION = '2.2.4';
 
 function layout(title: string, body: string, opts: any = {}, ctx: any = null) {
   const st = db.settings;
@@ -1351,7 +1351,10 @@ function layout(title: string, body: string, opts: any = {}, ctx: any = null) {
       "description": "Türkiye'nin lider modern Sexual Wellness & Cinsel Sağlık platformu. %100 gizli çift mühürlü paketleme, aynı gün hızlı kargo ve medikal standartlar.",
       "potentialAction": {
         "@type": "SearchAction",
-        "target": "https://loveeroticshop.com/magaza?q={search_term_string}",
+        "target": {
+          "@type": "EntryPoint",
+          "urlTemplate": "https://loveeroticshop.com/magaza?q={search_term_string}"
+        },
         "query-input": "required name=search_term_string"
       }
     },
@@ -1372,15 +1375,19 @@ function layout(title: string, body: string, opts: any = {}, ctx: any = null) {
     }
   ];
 
-  // Store / LocalBusiness schema MUST ONLY be present on physical store page or contact page
+  // Store / LocalBusiness schema for Homepage, physical store page, and contact page
   if (opts.includeStoreSchema) {
     schemaGraph.push({
       "@type": "Store",
       "@id": "https://loveeroticshop.com/#store",
-      "name": "LOVE — Sexual Wellness & Cinsel Sağlık (Eskişehir Mağazası)",
+      "name": "LOVE — Eskişehir Sex Shop & Erotik Shop (Cinsel Sağlık Mağazası)",
       "legalName": "Love Erotik Shop Eskişehir",
-      "alternateName": ["Eskişehir Sex Shop", "Eskişehir Erotik Shop", "Love Shop Eskişehir"],
-      "url": "https://loveeroticshop.com/sehir/eskisehir",
+      "alternateName": ["Eskişehir Sex Shop", "Eskişehir Erotik Shop", "Eskişehir Seks Shop", "Love Sex Shop Eskişehir", "Love Erotik Shop", "Love Shop Eskişehir"],
+      "url": "https://loveeroticshop.com/",
+      "sameAs": [
+        "https://loveeroticshop.com/sehir/eskisehir",
+        "https://loveeroticshop.com/iletisim"
+      ],
       "logo": "https://loveeroticshop.com/logo.png",
       "image": "https://loveeroticshop.com/logo.png",
       "description": "Eskişehir Tepebaşı & Odunpazarı içi 30-120 dakikada özel jet gizli kurye ve fiziksel mağazadan elden teslim. Kadınlar, erkekler ve çiftler için sokaktan görünmeyen vitrinsiz 1. kat daire konseptiyle %100 yargısız, güvenli ve konforlu danışmanlık ortamı. %100 gizli çift katlı mühürlü paketleme, orijinal faturalı ve beden dostu medikal teknolojiler.",
@@ -1548,30 +1555,31 @@ function layout(title: string, body: string, opts: any = {}, ctx: any = null) {
   }
 
   const jsonLd = JSON.stringify({ "@context": "https://schema.org", "@graph": schemaGraph });
+  const fullDocTitle = opts.fullTitle ? String(opts.fullTitle) : `${title} | LOVE Sexual Wellness`;
+  const robotsDirective = opts.noindex
+    ? 'noindex, nofollow'
+    : ((opts.noindexFollow || C.hasLangParam) ? 'noindex, follow' : 'index, follow, max-image-preview:large');
 
   return `<!DOCTYPE html>
 <html lang="${C.lang}">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>${esc(title)} | LOVE Sexual Wellness</title>
+<title>${esc(fullDocTitle)}</title>
 <meta name="description" content="${esc(desc)}">
-${opts.noindex ? '<meta name="robots" content="noindex, nofollow">' : '<meta name="robots" content="index, follow, max-image-preview:large">'}
+<meta name="robots" content="${robotsDirective}">
 <meta name="google-site-verification" content="googled2d4255e0f685daf">
 <meta property="og:site_name" content="LOVE — Sexual Wellness & Intimacy">
-<meta property="og:title" content="${esc(title)} | LOVE Sexual Wellness">
+<meta property="og:title" content="${esc(fullDocTitle)}">
 <meta property="og:description" content="${esc(desc)}">
 <meta property="og:image" content="${esc(ogImage)}">
 <meta property="og:url" content="${esc(canonicalUrl)}">
 <meta property="og:type" content="${opts.product ? 'product' : 'website'}">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="${esc(title)} | LOVE Sexual Wellness">
+<meta name="twitter:title" content="${esc(fullDocTitle)}">
 <meta name="twitter:description" content="${esc(desc)}">
 <meta name="twitter:image" content="${esc(ogImage)}">
 <link rel="canonical" href="${esc(canonicalUrl)}">
-<link rel="alternate" hreflang="tr" href="${esc(canonicalUrl)}">
-<link rel="alternate" hreflang="en" href="${esc(canonicalUrl.includes('?') ? canonicalUrl + '&lang=en' : canonicalUrl + '?lang=en')}">
-<link rel="alternate" hreflang="x-default" href="${esc(canonicalUrl)}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:ital,wght@0,300;0,400;0,500;0,600;0,700;1,300;1,400;1,600;1,700&family=Playfair+Display:ital,wght@0,600;1,400;1,600&display=swap">
@@ -1761,6 +1769,7 @@ ${body}
       <div class="foot-col">
         <h4 class="foot-col-title">${C.lang === 'en' ? 'CORPORATE' : 'KURUMSAL'}</h4>
         <nav class="foot-col-links">
+          <a href="/sehir/eskisehir">${C.lang === 'en' ? 'Eskişehir Store & Courier' : 'Eskişehir Mağazamız'}</a>
           <a href="/hakkimizda">${tr('foot.about')}</a>
           <a href="/iletisim">${tr('foot.contact')}</a>
           <a href="/hakkimizda#iade">${tr('foot.returns')}</a>
@@ -2049,13 +2058,23 @@ function pageHome(req: http.IncomingMessage, res: http.ServerResponse) {
   ];
 
   res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-  res.end(layout(C.lang === 'en' ? 'LOVE — Sexual Wellness & Intimacy' : 'LOVE — Modern Sexual Wellness & Cinsel Sağlık | %100 Gizli Teslimat', html, {
-    description: C.lang === 'en'
-      ? 'LOVE: 100% discreet packaging, anonymous payment, certified body-safe adult wellness store. Safe & non-judgmental 1st floor store for women and couples, 30-120 min courier delivery in Eskişehir.'
-      : 'LOVE: Modern Sexual Wellness & Cinsel Sağlık Platformu. Kadınlar ve çiftler için sokaktan görünmeyen vitrinsiz 1. kat mağazada %100 yargısız ortam. Eskişehir içi 30-120 dakikada ekspres jet kurye ve tüm Türkiye\'ye gizli kargo.',
-    faq: homeFaqs,
-    preloadImages: heroFirstImg ? [heroFirstImg] : []
-  }, C));
+  res.end(layout(
+    C.lang === 'en' ? 'LOVE — Sexual Wellness & Intimacy' : 'LOVE — Eskişehir Sex Shop & Erotik Shop | Cinsel Sağlık Mağazası',
+    html,
+    {
+      fullTitle: C.lang === 'en'
+        ? 'LOVE — Eskişehir Sexual Wellness & Intimacy Boutique | Discreet Delivery'
+        : 'LOVE — Eskişehir Sex Shop & Erotik Shop | Cinsel Sağlık Mağazası',
+      description: C.lang === 'en'
+        ? 'LOVE: 100% discreet packaging, anonymous payment, certified body-safe adult wellness store. Safe & non-judgmental 1st floor store for women and couples, 30-120 min courier delivery in Eskişehir.'
+        : 'Eskişehir\'in 15 yıllık köklü sex shop, erotik shop ve cinsel sağlık mağazası LOVE. Kadınlar ve çiftler için sokaktan görünmeyen vitrinsiz 1. kat daire konsepti, Eskişehir içi 30-120 dk gizli kurye ve tüm Türkiye\'ye aynı gün gizli kargo.',
+      canonical: 'https://loveeroticshop.com/',
+      includeStoreSchema: true,
+      faq: homeFaqs,
+      preloadImages: heroFirstImg ? [heroFirstImg] : []
+    },
+    C
+  ));
 }
 
 function pageShop(req: http.IncomingMessage, res: http.ServerResponse) {
@@ -2069,6 +2088,16 @@ function pageShop(req: http.IncomingMessage, res: http.ServerResponse) {
   const sortParam = (parsedUrl.searchParams.get('sort') || 'onerilen').trim();
   const filterParam = (parsedUrl.searchParams.get('filter') || '').trim();
   const qParam = (parsedUrl.searchParams.get('q') || '').trim();
+  if (qParam === '{search_term_string}') {
+    res.writeHead(301, { Location: '/magaza' });
+    return res.end();
+  }
+  const hasNonIndexableShopFilter = Boolean(
+    qParam ||
+    filterParam ||
+    (sortParam && sortParam !== 'onerilen') ||
+    parsedUrl.searchParams.has('fiyat')
+  );
   const kw = qParam.toLowerCase();
 
   let prods = Array.isArray(db.products) ? [...db.products] : [];
@@ -2220,7 +2249,8 @@ function pageShop(req: http.IncomingMessage, res: http.ServerResponse) {
   res.end(layout(titleStr, html, {
     description: shopDesc,
     canonical: shopCanonical,
-    breadcrumbs: shopBreadcrumbs
+    breadcrumbs: shopBreadcrumbs,
+    noindexFollow: hasNonIndexableShopFilter
   }, C));
 }
 
@@ -2234,6 +2264,19 @@ function pageProduct(req: http.IncomingMessage, res: http.ServerResponse, slug: 
     const i = String(x.id || '').toLowerCase();
     return s === cleanKey || i === cleanKey || s === rawKey || i === rawKey;
   });
+  if (!p && cleanKey.length >= 8) {
+    const strippedReq = cleanKey.replace(/-[a-z0-9]{6,10}$/, '');
+    const nearProd = (db.products || []).find((x: any) => {
+      const s = String(x.slug || '').toLowerCase();
+      if (!s) return false;
+      const strippedProd = s.replace(/-[a-z0-9]{6,10}$/, '');
+      return strippedProd === strippedReq || (cleanKey.length >= 12 && (s.startsWith(cleanKey + '-') || cleanKey.startsWith(s + '-')));
+    });
+    if (nearProd && nearProd.slug) {
+      res.writeHead(301, { Location: `/urun/${nearProd.slug}` });
+      return res.end();
+    }
+  }
   if (!p) {
     res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' });
     const notFoundHtml = `<div id="product-root"><div class="empty-state" style="padding:80px 20px;text-align:center"><h1 style="font-family:var(--font-display);font-size:28px;margin-bottom:12px">${C.lang === 'en' ? 'Product Not Found' : 'Ürün Bulunamadı'}</h1><p style="color:var(--muted);margin-bottom:24px">${C.lang === 'en' ? 'The product you are looking for may have been moved or removed.' : 'Aradığınız ürün kaldırılmış veya adresi değişmiş olabilir.'}</p><a class="btn btn-primary" href="/magaza">${C.lang === 'en' ? 'Back to Shop' : 'Mağazaya Dön'}</a></div></div>`;
@@ -2288,7 +2331,7 @@ function pageReviewForm(req: http.IncomingMessage, res: http.ServerResponse, slu
     const i = String(x.id || '').toLowerCase();
     return s === cleanKey || i === cleanKey || s === rawKey || i === rawKey;
   });
-  if (!p) { res.writeHead(302, { Location: '/magaza' }); return res.end(); }
+  if (!p) { res.writeHead(301, { Location: '/magaza' }); return res.end(); }
   const C = pageCtx(req);
   const tr = C.t;
   const html = `
@@ -2596,7 +2639,7 @@ function pageGuideDetail(req: http.IncomingMessage, res: http.ServerResponse, sl
   const tr = C.t;
   const guide = GUIDES.find(g => g.slug === slug);
   if (!guide) {
-    res.writeHead(302, { Location: '/rehber' });
+    res.writeHead(301, { Location: '/rehber' });
     return res.end();
   }
 
@@ -5606,6 +5649,235 @@ ${rawText || name}`;
   return sendError(res, 404, E('err.notFound404'));
 }
 
+/* ---------------- legacy SEO 301 & 410 resolver ---------------- */
+const LEGACY_CATEGORY_MAP: Record<string, string> = {
+  'geciktiriciler': 'erkekler',
+  'geciktirici': 'erkekler',
+  'geciktirici-sprey': 'erkekler',
+  'geciktirici-krem': 'erkekler',
+  'penis-gelistiriciler': 'erkekler',
+  'penis-buyutucu': 'erkekler',
+  'penis-pompalari': 'erkekler',
+  'penis-halkalari': 'erkekler',
+  'penis-kiliflari': 'uzatmali-prezervatifler',
+  'erkeklere-ozel': 'erkekler',
+  'erkek-urunleri': 'erkekler',
+  'sertlestirici': 'erkekler',
+  'vibratorler': 'vibratorler',
+  'vibrator': 'vibratorler',
+  'klitoral-vibratorler': 'vibratorler',
+  'g-spot-vibratorler': 'vibratorler',
+  'rabbit-vibratorler': 'vibratorler',
+  'mini-vibratorler': 'vibratorler',
+  'sarjli-vibratorler': 'vibratorler',
+  'vajinalar': 'ciftler',
+  'suni-vajinalar': 'ciftler',
+  'suni-vajina': 'ciftler',
+  'masturbatorler': 'ciftler',
+  'masturbator': 'ciftler',
+  'realistik-vajinalar': 'ciftler',
+  'cep-vajinalar': 'ciftler',
+  'ciftlere-ozel': 'ciftler',
+  'sisme-mankenler': 'realistik-mankenler',
+  'sisme-bebekler': 'realistik-mankenler',
+  'sisme-bebek': 'realistik-mankenler',
+  'realistik-mankenler': 'realistik-mankenler',
+  'mankenler': 'realistik-mankenler',
+  'ask-bebekleri': 'realistik-mankenler',
+  'dildolar': 'realistik-dildolar',
+  'realistik-dildolar': 'realistik-dildolar',
+  'yapay-penisler': 'realistik-dildolar',
+  'yapay-penis': 'realistik-dildolar',
+  'vantuzlu-penisler': 'realistik-dildolar',
+  'belden-baglamali': 'realistik-dildolar',
+  'strapon': 'realistik-dildolar',
+  'anal-urunler': 'anal-urunler',
+  'anal-oyuncaklar': 'anal-urunler',
+  'anal-plug': 'anal-urunler',
+  'anal-tika': 'anal-urunler',
+  'anal-dildo': 'anal-urunler',
+  'anal': 'anal-urunler',
+  'prezervatifler': 'uzatmali-prezervatifler',
+  'prezervatif': 'uzatmali-prezervatifler',
+  'uzatmali-prezervatifler': 'uzatmali-prezervatifler',
+  'kayganlastiricilar': 'kadinlar',
+  'kayganlastirici': 'kadinlar',
+  'kayganlastirici-jeller': 'kadinlar',
+  'masaj-yaglari': 'kadinlar',
+  'erotik-masaj-yaglari': 'kadinlar',
+  'uyaricilar': 'kadinlar',
+  'bayan-azdirici': 'kadinlar',
+  'kadinlara-ozel': 'kadinlar',
+  'uyarici-damlalar': 'kadinlar',
+  'gogus-pompalari': 'kadinlar',
+  'kegel-toplari': 'kadinlar',
+  'fetis-urunler': 'fetish-urunler',
+  'fetish-urunler': 'fetish-urunler',
+  'fetis': 'fetish-urunler',
+  'bdsm': 'fetish-urunler',
+  'kelepceler': 'fetish-urunler',
+  'kirbaclar': 'fetish-urunler',
+  'maskeler': 'fetish-urunler',
+  'oyunlar': 'cinsel-oyunlar',
+  'erotik-oyunlar': 'cinsel-oyunlar',
+  'cinsel-oyunlar': 'cinsel-oyunlar',
+  'erotik-ic-giyim': 'fantezi-ic-giyim',
+  'fantezi-ic-giyim': 'fantezi-ic-giyim',
+  'fantazi-ic-giyim': 'fantezi-ic-giyim',
+  'sexy-kostumler': 'fantezi-ic-giyim',
+  'seksi-kostumler': 'fantezi-ic-giyim',
+  'kostumler': 'fantezi-ic-giyim',
+  'deri-ic-giyim': 'fantezi-ic-giyim',
+  'jartiyer': 'fantezi-ic-giyim',
+  'jartiyer-takim': 'fantezi-ic-giyim',
+  'babydoll': 'fantezi-ic-giyim',
+  'vucut-corabi': 'fantezi-ic-giyim',
+  'ic-giyim': 'fantezi-ic-giyim'
+};
+
+function findMatchingProductByLegacySlug(leafSlug: string): any | null {
+  const clean = String(leafSlug || '').trim().toLowerCase().replace(/\.(html|php)$/i, '');
+  if (!clean || clean.length < 4) return null;
+  const strippedReq = clean.replace(/-[a-z0-9]{6,10}$/, '');
+  const list = Array.isArray(db?.products) ? db.products : [];
+  for (const p of list) {
+    const ps = String(p.slug || '').toLowerCase();
+    if (!ps) continue;
+    const strippedProd = ps.replace(/-[a-z0-9]{6,10}$/, '');
+    if (ps === clean || strippedProd === strippedReq) return p;
+    if (clean.length >= 12 && (ps.startsWith(clean + '-') || clean.startsWith(ps + '-'))) return p;
+  }
+  return null;
+}
+
+function resolveLegacyAction(rawPathname: string): { status: 301 | 410; location?: string } | null {
+  let p = (rawPathname || '/').trim();
+  if (!p.startsWith('/')) p = '/' + p;
+  p = p.replace(/\/+$/, '') || '/';
+  const lower = p.toLowerCase();
+
+  // 1. Dead legacy Laravel/PHP storage assets -> 410 Gone so Googlebot-Image purges them from crawl queue
+  if (lower === '/storage' || lower.startsWith('/storage/')) {
+    return { status: 410 };
+  }
+
+  // 2. Old brand images
+  if (lower === '/images/love-erotik-shop.jpg' || lower === '/images/logo.png' || lower === '/images/logo.jpg') {
+    return { status: 301, location: '/logo.png' };
+  }
+
+  // 3. Strip legacy /tr or /en prefix and resolve the underlying path in a single 301 hop
+  if (lower === '/tr' || lower === '/en') {
+    return { status: 301, location: '/' };
+  }
+  if (lower.startsWith('/tr/')) {
+    const rest = p.slice(3) || '/';
+    const nested = resolveLegacyAction(rest);
+    if (nested) return nested;
+    return { status: 301, location: rest.toLowerCase() === '/index.php' ? '/' : rest };
+  }
+
+  // 4. Legacy PHP endpoints & old static routes (from GSC 404 & Top Pages report)
+  if (
+    lower === '/age-18.php' ||
+    lower === '/age-18' ||
+    lower === '/index.php' ||
+    lower === '/default.php' ||
+    lower === '/home.php' ||
+    lower === '/anasayfa' ||
+    lower === '/ana-sayfa'
+  ) {
+    return { status: 301, location: '/' };
+  }
+  if (
+    lower === '/uyelik' ||
+    lower === '/uye-girisi' ||
+    lower === '/uye-ol' ||
+    lower === '/giris-yap' ||
+    lower === '/kayit-ol' ||
+    lower === '/login' ||
+    lower === '/register' ||
+    lower === '/hesabim'
+  ) {
+    return { status: 301, location: '/giris' };
+  }
+  if (lower === '/iletisim-bilgileri' || lower === '/bize-ulasin' || lower === '/iletisim.php') {
+    return { status: 301, location: '/iletisim' };
+  }
+  if (lower === '/hakkimizda.php' || lower === '/kurumsal' || lower === '/hakkimizda-bilgi') {
+    return { status: 301, location: '/hakkimizda' };
+  }
+
+  // 5. Legacy /love/* routes
+  if (lower === '/love') return { status: 301, location: '/' };
+  if (lower === '/love/iletisim' || lower === '/iletisim.html' || lower === '/contact' || lower === '/contact.html') {
+    return { status: 301, location: '/iletisim' };
+  }
+  if (lower === '/love/hakkimizda' || lower === '/hakkimizda.html' || lower === '/about' || lower === '/about.html') {
+    return { status: 301, location: '/hakkimizda' };
+  }
+  if (lower === '/love/magaza' || lower === '/magaza.html' || lower === '/urunler' || lower === '/shop' || lower === '/shop.html' || lower === '/products') {
+    return { status: 301, location: '/magaza' };
+  }
+  if (lower.startsWith('/love/urun/')) {
+    const pSlug = p.replace(/^\/love\/urun\//i, '');
+    return { status: 301, location: `/urun/${pSlug}` };
+  }
+  if (lower.startsWith('/love/kategori/') || lower.startsWith('/love/kat/')) {
+    const cSlug = lower.replace(/^\/love\/(kategori|kat)\//i, '');
+    const mapped = LEGACY_CATEGORY_MAP[cSlug] || cSlug;
+    return { status: 301, location: `/magaza?kat=${mapped}` };
+  }
+  if (lower.startsWith('/love/')) {
+    const sub = p.replace(/^\/love\//i, '');
+    return { status: 301, location: sub ? `/${sub}` : '/' };
+  }
+  if (lower === '/cart') return { status: 301, location: '/sepet' };
+  if (lower === '/checkout') return { status: 301, location: '/odeme' };
+
+  // 6. Legacy E-Commerce Category & Product Trees (/fantezi-urunler/*, /erotik-ic-giyim/*, /cinsel-saglik/*, /cinsel-urunler/*, /kategori/*)
+  if (
+    lower === '/fantezi-urunler' ||
+    lower.startsWith('/fantezi-urunler/') ||
+    lower === '/erotik-ic-giyim' ||
+    lower.startsWith('/erotik-ic-giyim/') ||
+    lower === '/fantezi-ic-giyim' ||
+    lower.startsWith('/fantezi-ic-giyim/') ||
+    lower === '/cinsel-saglik' ||
+    lower.startsWith('/cinsel-saglik/') ||
+    lower === '/cinsel-urunler' ||
+    lower.startsWith('/cinsel-urunler/') ||
+    lower.startsWith('/kategori/')
+  ) {
+    const segments = lower.split('/').filter(Boolean);
+    // Check if the leaf segment matches an active product
+    if (segments.length >= 2) {
+      const leaf = segments[segments.length - 1];
+      if (!LEGACY_CATEGORY_MAP[leaf]) {
+        const matchedProd = findMatchingProductByLegacySlug(leaf);
+        if (matchedProd && matchedProd.slug) {
+          return { status: 301, location: `/urun/${matchedProd.slug}` };
+        }
+      }
+    }
+    // Otherwise resolve best matching category from segments (deepest segment first)
+    for (let i = segments.length - 1; i >= 0; i--) {
+      const seg = segments[i];
+      if (LEGACY_CATEGORY_MAP[seg]) {
+        return { status: 301, location: `/magaza?kat=${LEGACY_CATEGORY_MAP[seg]}` };
+      }
+    }
+    return { status: 301, location: '/magaza' };
+  }
+
+  // 7. Catch any remaining legacy *.php URLs safely
+  if (lower.endsWith('.php')) {
+    return { status: 301, location: '/' };
+  }
+
+  return null;
+}
+
 /* ---------------- router ---------------- */
 export const handler = async (req: http.IncomingMessage, res: http.ServerResponse) => {
   // A+ Security Headers for Defense-in-Depth
@@ -5636,7 +5908,16 @@ export const handler = async (req: http.IncomingMessage, res: http.ServerRespons
     pathname = '/';
   }
 
-  // Ensure fresh database state on cold starts for API routes, feeds, sitemap, and dynamic pages
+  const lowerPath = pathname.toLowerCase();
+  const isLegacyCatalogPath =
+    lowerPath.startsWith('/fantezi-urunler') ||
+    lowerPath.startsWith('/erotik-ic-giyim') ||
+    lowerPath.startsWith('/fantezi-ic-giyim') ||
+    lowerPath.startsWith('/cinsel-saglik') ||
+    lowerPath.startsWith('/cinsel-urunler') ||
+    lowerPath.startsWith('/tr/');
+
+  // Ensure fresh database state on cold starts for API routes, feeds, sitemap, legacy product matching, and dynamic pages
   if (
     pathname.startsWith('/api/') ||
     pathname.startsWith('/admin') ||
@@ -5644,12 +5925,8 @@ export const handler = async (req: http.IncomingMessage, res: http.ServerRespons
     pathname === '/magaza' ||
     pathname.startsWith('/urun/') ||
     pathname.startsWith('/rehber') ||
-    pathname.startsWith('/api/admin/') ||
-    pathname.startsWith('/api/products') ||
-    pathname.startsWith('/api/categories') ||
-    pathname === '/magaza' ||
-    pathname.startsWith('/urun/') ||
     pathname.startsWith('/sehir/') ||
+    isLegacyCatalogPath ||
     pathname === '/sitemap.xml' ||
     pathname === '/google-feed.xml' ||
     pathname === '/merchant-feed.xml' ||
@@ -5662,57 +5939,50 @@ export const handler = async (req: http.IncomingMessage, res: http.ServerRespons
     ensureCloudDatabaseReady().catch(() => {});
   }
   try {
-    // 301 Permanent Redirects (Fixing 404s for Google Index & Legacy Links across all methods)
-    if (pathname === '/love/iletisim' || pathname === '/love/iletisim/' || pathname === '/iletisim.html') {
-      res.writeHead(301, { Location: '/iletisim' });
+    const rawHostHeader = String((req.headers['x-forwarded-host'] as string) || req.headers.host || '').toLowerCase().split(',')[0].trim();
+    const isWwwHost = rawHostHeader === 'www.loveeroticshop.com';
+    const legacyAction = resolveLegacyAction(pathname);
+
+    if (legacyAction) {
+      if (legacyAction.status === 410) {
+        res.writeHead(410, {
+          'Content-Type': 'text/plain; charset=utf-8',
+          'Cache-Control': 'public, max-age=86400'
+        });
+        return res.end('410 Gone');
+      }
+      if (legacyAction.location) {
+        const dest = isWwwHost
+          ? `https://loveeroticshop.com${legacyAction.location}`
+          : legacyAction.location;
+        res.writeHead(301, {
+          Location: dest,
+          'Cache-Control': 'public, max-age=86400'
+        });
+        return res.end();
+      }
+    }
+
+    // Single-hop 301 canonicalization from www.loveeroticshop.com -> https://loveeroticshop.com
+    if (isWwwHost) {
+      const cleanParams = new URLSearchParams(url.searchParams);
+      cleanParams.delete('__vpath');
+      const qs = cleanParams.toString();
+      const canonicalDest = `https://loveeroticshop.com${pathname === '/' ? '/' : pathname}${qs ? '?' + qs : ''}`;
+      res.writeHead(301, {
+        Location: canonicalDest,
+        'Cache-Control': 'public, max-age=86400'
+      });
       return res.end();
     }
-    if (pathname === '/love/hakkimizda' || pathname === '/love/hakkimizda/' || pathname === '/hakkimizda.html') {
-      res.writeHead(301, { Location: '/hakkimizda' });
-      return res.end();
-    }
-    if (pathname === '/love/magaza' || pathname === '/love/magaza/' || pathname === '/magaza.html' || pathname === '/urunler') {
-      res.writeHead(301, { Location: '/magaza' });
-      return res.end();
-    }
-    if (pathname.startsWith('/love/urun/')) {
-      const pSlug = pathname.replace(/^\/love\/urun\//, '');
-      res.writeHead(301, { Location: `/urun/${pSlug}` });
-      return res.end();
-    }
-    if (pathname.startsWith('/love/kategori/') || pathname.startsWith('/love/kat/')) {
-      const cSlug = pathname.replace(/^\/love\/(kategori|kat)\//, '');
-      res.writeHead(301, { Location: `/magaza?kat=${cSlug}` });
-      return res.end();
-    }
-    if (pathname.startsWith('/love/')) {
-      const sub = pathname.replace(/^\/love\//, '');
-      res.writeHead(301, { Location: sub ? `/${sub}` : '/' });
-      return res.end();
-    }
-    if (pathname === '/love') {
-      res.writeHead(301, { Location: '/' });
-      return res.end();
-    }
-    if (pathname === '/contact' || pathname === '/contact.html') {
-      res.writeHead(301, { Location: '/iletisim' });
-      return res.end();
-    }
-    if (pathname === '/about' || pathname === '/about.html') {
-      res.writeHead(301, { Location: '/hakkimizda' });
-      return res.end();
-    }
-    if (pathname === '/shop' || pathname === '/shop.html' || pathname === '/products') {
-      res.writeHead(301, { Location: '/magaza' });
-      return res.end();
-    }
-    if (pathname === '/cart') {
-      res.writeHead(301, { Location: '/sepet' });
-      return res.end();
-    }
-    if (pathname === '/checkout') {
-      res.writeHead(301, { Location: '/odeme' });
-      return res.end();
+
+    // Valid empty Apple Universal Links response to prevent crawler 404 noise
+    if (lowerPath === '/apple-app-site-association' || lowerPath === '/.well-known/apple-app-site-association') {
+      res.writeHead(200, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'public, max-age=86400'
+      });
+      return res.end(JSON.stringify({ applinks: { apps: [], details: [] } }));
     }
 
     if (pathname.startsWith('/api/')) return await handleApi(req, res, pathname, url);
@@ -5738,9 +6008,9 @@ export const handler = async (req: http.IncomingMessage, res: http.ServerRespons
       
       if (pathname === '/robots.txt') {
         res.setHeader('Content-Type', 'text/plain; charset=utf-8');
-        const host = (req.headers['x-forwarded-host'] as string) || req.headers.host || 'loveeroticshop.com';
+        const host = String((req.headers['x-forwarded-host'] as string) || req.headers.host || 'loveeroticshop.com').toLowerCase();
         const proto = (req.headers['x-forwarded-proto'] as string) || 'https';
-        const baseUrl = `${proto}://${host}`;
+        const baseUrl = host.includes('localhost') ? `${proto}://${host}` : 'https://loveeroticshop.com';
         return res.end(`User-agent: *
 Allow: /
 Allow: /magaza
@@ -5776,50 +6046,44 @@ Sitemap: ${baseUrl}/sitemap.xml
 
       if (pathname === '/sitemap.xml') {
         res.setHeader('Content-Type', 'application/xml; charset=utf-8');
-        const host = (req.headers['x-forwarded-host'] as string) || req.headers.host || 'loveeroticshop.com';
+        const host = String((req.headers['x-forwarded-host'] as string) || req.headers.host || 'loveeroticshop.com').toLowerCase();
         const proto = (req.headers['x-forwarded-proto'] as string) || 'https';
-        const baseUrl = `${proto}://${host}`;
-        const today = new Date().toISOString().split('T')[0];
+        const baseUrl = host.includes('localhost') ? `${proto}://${host}` : 'https://loveeroticshop.com';
+        const siteRefreshDate = '2026-12-14';
 
         const staticUrls = [
-          { loc: `${baseUrl}/`, priority: '1.0', changefreq: 'daily' },
-          { loc: `${baseUrl}/magaza`, priority: '0.9', changefreq: 'daily' },
-          { loc: `${baseUrl}/kargo-ve-teslimat`, priority: '0.9', changefreq: 'weekly' },
-          { loc: `${baseUrl}/rehber`, priority: '0.9', changefreq: 'weekly' },
-          { loc: `${baseUrl}/hakkimizda`, priority: '0.7', changefreq: 'monthly' },
-          { loc: `${baseUrl}/iletisim`, priority: '0.7', changefreq: 'monthly' },
-          { loc: `${baseUrl}/gizlilik-politikasi`, priority: '0.5', changefreq: 'monthly' },
-          { loc: `${baseUrl}/kullanim-kosullari`, priority: '0.5', changefreq: 'monthly' }
+          { loc: `${baseUrl}/`, priority: '1.0', changefreq: 'daily', lastmod: siteRefreshDate },
+          { loc: `${baseUrl}/magaza`, priority: '0.9', changefreq: 'daily', lastmod: siteRefreshDate },
+          { loc: `${baseUrl}/kargo-ve-teslimat`, priority: '0.9', changefreq: 'weekly', lastmod: siteRefreshDate },
+          { loc: `${baseUrl}/rehber`, priority: '0.9', changefreq: 'weekly', lastmod: siteRefreshDate },
+          { loc: `${baseUrl}/hakkimizda`, priority: '0.7', changefreq: 'monthly', lastmod: siteRefreshDate },
+          { loc: `${baseUrl}/iletisim`, priority: '0.7', changefreq: 'monthly', lastmod: siteRefreshDate },
+          { loc: `${baseUrl}/gizlilik-politikasi`, priority: '0.5', changefreq: 'monthly', lastmod: siteRefreshDate },
+          { loc: `${baseUrl}/kullanim-kosullari`, priority: '0.5', changefreq: 'monthly', lastmod: siteRefreshDate }
         ];
 
         const catUrls = allCategories().map((c: any) => ({
           loc: `${baseUrl}/magaza?kat=${encodeURIComponent(c.slug)}`,
           priority: '0.85',
-          changefreq: 'weekly'
+          changefreq: 'weekly',
+          lastmod: siteRefreshDate
         }));
 
         const guideUrls = GUIDES.map(g => ({
           loc: `${baseUrl}/rehber/${g.slug}`,
           priority: '0.85',
           changefreq: 'weekly',
-          lastmod: g.date
+          lastmod: g.date || siteRefreshDate
         }));
 
-        const cityUrls = (Array.isArray(CITIES) && CITIES.length > 0)
-          ? CITIES.map((c: any) => ({
-              loc: `${baseUrl}/sehir/${esc(c.slug)}`,
-              priority: c.isHeadquarters ? '0.90' : '0.80',
-              changefreq: 'weekly',
-              lastmod: '2026-03-15'
-            }))
-          : [
-              {
-                loc: `${baseUrl}/sehir/eskisehir`,
-                priority: '0.85',
-                changefreq: 'weekly',
-                lastmod: '2026-03-15'
-              }
-            ];
+        const cityUrls = [
+          {
+            loc: `${baseUrl}/sehir/eskisehir`,
+            priority: '0.95',
+            changefreq: 'weekly',
+            lastmod: siteRefreshDate
+          }
+        ];
 
         const prodUrls = (db.products || []).map((p: any) => {
           let fullImg = p.image || '';
@@ -5828,7 +6092,7 @@ Sitemap: ${baseUrl}/sitemap.xml
           }
           const rawDate = String(p.updatedAt || p.createdAt || '');
           const isoDateMatch = rawDate.match(/^\d{4}-\d{2}-\d{2}/);
-          const prodLastMod = isoDateMatch ? isoDateMatch[0] : '2026-03-15';
+          const prodLastMod = isoDateMatch ? isoDateMatch[0] : '2026-10-26';
           return {
             loc: `${baseUrl}/urun/${esc(p.slug || p.id)}`,
             priority: '0.8',
@@ -5841,8 +6105,8 @@ Sitemap: ${baseUrl}/sitemap.xml
 
         const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
-${staticUrls.map(u => `  <url><loc>${u.loc}</loc><changefreq>${u.changefreq}</changefreq><priority>${u.priority}</priority></url>`).join('\n')}
-${catUrls.map(u => `  <url><loc>${u.loc}</loc><changefreq>${u.changefreq}</changefreq><priority>${u.priority}</priority></url>`).join('\n')}
+${staticUrls.map(u => `  <url><loc>${u.loc}</loc><lastmod>${u.lastmod}</lastmod><changefreq>${u.changefreq}</changefreq><priority>${u.priority}</priority></url>`).join('\n')}
+${catUrls.map(u => `  <url><loc>${u.loc}</loc><lastmod>${u.lastmod}</lastmod><changefreq>${u.changefreq}</changefreq><priority>${u.priority}</priority></url>`).join('\n')}
 ${cityUrls.map(u => `  <url><loc>${u.loc}</loc><lastmod>${u.lastmod}</lastmod><changefreq>${u.changefreq}</changefreq><priority>${u.priority}</priority></url>`).join('\n')}
 ${guideUrls.map(u => `  <url><loc>${u.loc}</loc><lastmod>${u.lastmod}</lastmod><changefreq>${u.changefreq}</changefreq><priority>${u.priority}</priority></url>`).join('\n')}
 ${prodUrls.map(u => `  <url>
@@ -5980,11 +6244,11 @@ ${localItemsXml}
         return res.end();
       }
       if (pathname === '/iade') {
-        res.writeHead(302, { Location: '/hakkimizda#iade' });
+        res.writeHead(301, { Location: '/hakkimizda#iade' });
         return res.end();
       }
       if (pathname === '/sss' || pathname === '/faq') {
-        res.writeHead(302, { Location: '/hakkimizda#iade' });
+        res.writeHead(301, { Location: '/hakkimizda#iade' });
         return res.end();
       }
 
